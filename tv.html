@@ -54,7 +54,8 @@ label{font-weight:800}
 
 #bomb{width:13vh;margin-left:-6.5vh}#lob{display:flex;gap:2em;align-items:center}#qr{flex:none;width:min(34vh,36vw);background:#fff;border-radius:16px;padding:1.4vh}#qr svg{display:block;width:100%;height:auto}#lob>div:last-child{flex:1}
 .url{font-size:1.5em;overflow-wrap:anywhere}.tick{display:flex;flex-wrap:wrap;gap:.5em}.tick span{background:#efb91c;border-radius:10px;padding:.2em .8em;font-weight:800}.tick .in{background:var(--ink);color:#fff}
-.b svg{cursor:default}.rm{padding:0 12px;min-height:44px}
+.demo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7em}.demo div{background:var(--paper);border-radius:14px;padding:.6em .8em;animation:pop .45s cubic-bezier(.3,1.6,.5,1) backwards}.demo div:nth-child(2){animation-delay:.25s}.demo div:nth-child(3){animation-delay:.5s}.demo b,.demo span,.demo em{display:block;font-style:normal}.demo span{font-size:1.35em;font-weight:800}.demo .hi{background:var(--ink);color:#fff}.demo .no{opacity:.6}
+@keyframes pop{from{transform:scale(.5);opacity:0}}.dots{display:flex;gap:.5em;justify-content:center}.dots i{width:.6em;height:.6em;border-radius:50%;background:#cf9a0c}.dots .in{background:var(--ink)}.rm{padding:0 12px;min-height:44px}
 </style></head><body>
 <div id="stage"><div id="sky"></div><h1 id="title">Hot Air</h1><div id="bomb" hidden></div><div id="bs"></div><div id="bar"><span id="info"></span><button id="mute">Sound on</button><button id="quit">Quit</button></div></div>
 <main id="panel"></main>
@@ -2441,7 +2442,16 @@ function go(ph,x){Object.assign(S,{end:0,got:{}},x,{ph});S.key++;push();render()
 function nextPrompt(){const own=S.custom.split('\n').map(x=>x.trim()).filter(q=>q&&!S.used.includes(q));if(own.length){S.used.push(own[0]);return own[0]}
   let seen=store.get('seen')||[],pool=LIST.map((_,i)=>i).filter(i=>!seen.includes(i)&&!S.used.includes(i));if(!pool.length){seen=[];pool=LIST.map((_,i)=>i).filter(i=>i!==S.q)}
   const q=pool[Math.random()*pool.length|0];S.used.push(q);store.set('seen',[...seen,q]);return q}
-function begin(){if(P().length<2)return;for(const p of P())Object.assign(p,{alt:0,lives:2,tang:0,bonus:0,best:null});S.round=0;S.used=[];S.mode==='race'?count():fuse(P()[Math.random()*P().length|0].id)}
+/* 15 second how-to: five steps of three seconds, acted out by three demo balloons */
+const STEP=3000,HOW={
+race:[['Everyone gets the same category','A kind of cheese',null,[0,0,0]],['Answer in secret on your phone','A kind of cheese',[['Typing…'],['Typing…'],['Typing…']],[0,0,0]],['Same answer? Tangled. You both get nothing','A kind of cheese',[['Cheddar','0 m','no'],['Cheddar','0 m','no'],['?']],[0,0,0]],['The rarer your answer, the higher you fly','A kind of cheese',[['Cheddar','0 m','no'],['Cheddar','0 m','no'],['Taleggio','+2,200 m','hi']],[0,0,2200]],['Not on my list? Everyone votes. Highest balloon wins!','A kind of cheese',[['Genius','+2,800 m'],['Fair','+1,000 m'],['Hot air','−500 m']],[1000,2800,2200],1]],
+burst:[['Take turns before the balloon bursts','A fruit',null,[2,2,2],,0],['Answer on your phone to pass it on','A fruit',[['Mango','Passed on!','hi'],['Your turn…'],['Get ready']],[2,2,2],,1],['No repeats','A fruit',[['Mango'],['Mango','Already said!','hi'],['Get ready']],[2,2,2],,1],['Bang! It burst on Ben, who loses a life','A fruit',null,[2,1,2],,1],['Your first rare answer wins a life. Last one flying wins!','A fruit',[['Durian','Extra life','hi'],['Out','','no'],['Still flying']],[3,0,1],,0]]};
+const WHO=['Ana','Ben','Cleo'],stepOf=()=>Math.max(0,Math.min(4,Math.floor((STEP*5-(S.end-Date.now()))/STEP)));
+let shownStep=-1;
+const demo=()=>{const h=HOW[S.mode][stepOf()];return WHO.map((name,i)=>({id:'demo'+i,name,i:[0,1,3][i],alt:S.mode==='race'?h[3][i]:0,lives:S.mode==='race'?2:h[3][i]}))};
+function teach(then){S.taught={...S.taught,[S.mode]:1};shownStep=-1;go('intro',{then,end:Date.now()+STEP*5})}
+const taughtDone=()=>S.then==='play'&&P().length>1?begin():go('lobby');
+function begin(){if(P().length<2)return;if(!(S.taught&&S.taught[S.mode]))return teach('play');for(const p of P())Object.assign(p,{alt:0,lives:2,tang:0,bonus:0,best:null});S.round=0;S.used=[];S.mode==='race'?count():fuse(P()[Math.random()*P().length|0].id)}
 /* race */
 const count=()=>go('count',{q:nextPrompt(),end:Date.now()+3500});
 const write=()=>go('write',{end:Date.now()+S.secs*1000});
@@ -2474,18 +2484,19 @@ const nextFuse=()=>fuse(by(S.turn)?.lives>0?S.turn:after(S.turn));
 /* messages from phones */
 const OPT={mode:['race','burst'],rounds:['3','5','7'],secs:['15','20','30']};
 function setOpt(k,v){if(S.ph!=='lobby'||!OPT[k]||!OPT[k].includes(v))return;S[k]=isNaN(v)?v:+v;push();render()}
-function advance(){if(S.ph==='lobby')begin();else if(S.ph==='show')next();else if(S.ph==='popped')nextFuse();else if(S.ph==='end')begin()}
+function advance(){if(S.ph==='lobby')begin();else if(S.ph==='intro')taughtDone();else if(S.ph==='show')next();else if(S.ph==='popped')nextFuse();else if(S.ph==='end')begin()}
 function hear(m){if(m.t==='join'){const name=m.name.trim();if(!name||!m.id)return;let p=by(m.id);if(p)p.name=name;else{if(P().length>=8)return;const used=P().map(x=>x.i);p={id:m.id,name,i:[0,1,2,3,4,5,6,7].find(i=>!used.includes(i)),alt:0,lives:S.mode==='burst'&&S.ph!=='lobby'?0:2,tang:0,bonus:0,best:null};P().push(p);beep(500,.15,'triangle',900)}push();return render()}
   const p=by(m.id);if(!p)return;if(m.t==='set')return setOpt(m.k,m.v);
   if(m.key!==S.key)return;
-  if(m.t==='go')return advance();
+  if(m.t==='go')return advance();if(m.t==='how'&&S.ph==='lobby')return teach('lobby');
   if(m.t==='ans'&&S.ph==='write'){if(m.id in S.got)return;S.got[m.id]=m.text;beep(600,.1);if(P().every(x=>x.id in S.got))return closeRound();push();return render()}
   if(m.t==='ans'&&S.ph==='burst'&&S.turn===m.id)return blow(m.text.trim());
   if(m.t==='vote'&&S.ph==='vote'){S.got[m.id]=m.votes;const need=P().filter(x=>S.ans.some(a=>a.ask&&a.id!==x.id));if(need.every(x=>x.id in S.got))return show(S.ans);push();return render()}
   if(m.t==='vote'&&S.ph==='bvote'&&m.id!==S.turn){S.got[m.id]=m.votes.y?1:0;const n=P().length-1,v=Object.values(S.got),y=v.filter(Boolean).length;if(y>n/2||v.length-y>n/2||v.length>=n)return decide();push();render()}}
 /* clock */
 setInterval(()=>{if(closed)return;const left=S.end-Date.now(),t=$('t');if(t&&S.end)t.style.transform=`scaleX(${Math.max(0,Math.min(1,left/(S.ph==='write'?S.secs*1000:S.ph==='vote'?30000:12000)))})`;
-  if(S.ph==='count'&&left<=0)write();else if(S.ph==='ready'&&left<=0)light();
+  if(S.ph==='intro'){const s=stepOf();if(left<=0)taughtDone();else if(s!==shownStep){shownStep=s;S.mode==='burst'&&s===3?beep(160,.6,'sawtooth',40,.25):beep(420+s*90,.18,'triangle',620+s*110);render()}else if(S.mode==='burst')$('bomb').style.transform=`scale(${.7+(15000-left)/9000*.8}) rotate(${Math.sin(Date.now()/45)*3}deg)`}
+  else if(S.ph==='count'&&left<=0)write();else if(S.ph==='ready'&&left<=0)light();
   else if(S.ph==='write'){const s=Math.ceil(left/1000);if(s!==last&&s<=5&&s>0)beep(700,.06);last=s;if(left<=-1200)closeRound()}
   else if(S.ph==='vote'&&left<=0)show(S.ans);else if(S.ph==='bvote'&&left<=0)decide();
   else if(S.ph==='burst'){const e=spent(),s=Math.floor(e/Math.max(180,900-e/50));$('bomb').style.transform=`scale(${.7+e/42000*.95}) rotate(${Math.sin(Date.now()/45)*Math.min(4,e/9000)}deg)`;if(s!==last)beep(430,.04,'square',430,.04);last=s;if(e>=S.fuse)bang()}},50);
@@ -2496,8 +2507,9 @@ const seg=(k,o)=>`<div class="seg">${o.map(([v,t])=>`<button data-k="${k}" data-
 const qr=u=>{const q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:8,margin:0,scalable:true})};
 const bar='<div class="time"><i id="t"></i></div>';
 const V={
+intro:()=>{const s=stepOf(),[t,q,c,,vote]=HOW[S.mode][s];return `<h2 class="huge" style="font-size:clamp(38px,7.4vh,96px)">${t}</h2>${c?`<div class="demo">${c.map(([a,b,k],i)=>`<div class="${k||''}"><b>${vote?'Vote':WHO[i]}</b><span>${a}</span><em>${b||'&nbsp;'}</em></div>`).join('')}</div>`:`<p style="font-size:1.5em">Example: <b>${q}</b></p>`}<div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<=s?'in':''}"></i>`).join('')}</div><button class="dark" data-a="go">Skip</button>`},
 lobby:()=>`<div id="lob"><div id="qr">${urls[0]?qr(urls[0]):'Connecting…'}</div><div class="col"><h2>Scan to join</h2><p>Or go to <b>${esc(location.href.replace(/^https?:\/\/|[^/]*$/g,''))}</b> and enter</p><p class="big" style="font-size:2.6em">${esc(S.sid)}</p>${seg('mode',[['race','Sky race'],['burst','Burst']])}${S.mode==='race'?`<div class="row">${seg('rounds',[[3,'3 rounds'],[5,'5'],[7,'7']])}${seg('secs',[[15,'15 sec'],[20,'20'],[30,'30']])}</div>`:''}
-<button class="go" data-a="go" ${P().length<2?'disabled style="opacity:.55"':''}>${P().length<2?`Waiting for players (${P().length} in)`:`Take off with ${P().length}`}</button></div></div>
+<button class="go" data-a="go" ${P().length<2?'disabled style="opacity:.55"':''}>${P().length<2?`Waiting for players (${P().length} in)`:`Take off with ${P().length}`}</button><button class="dark" data-a="how">How to play (15 seconds)</button></div></div>
 <details ${S.open?'open':''}><summary>Your own categories, or remove a player</summary><textarea id="custom" rows="2" aria-label="Your own categories" placeholder="One per line, like: Something Dad says on every road trip">${esc(S.custom)}</textarea><div class="row" style="margin-top:8px">${P().map(p=>`<button class="rm" data-rm="${esc(p.id)}">Remove ${esc(p.name)}</button>`).join('')}</div></details>`,
 count:()=>`<h2 class="huge">${mult()>1?'Last round, double height':'Phones ready'}</h2><p>The category lands on the TV and your phones in a moment.</p>`,
 write:()=>`<h2 class="huge">${esc(promptOf(S.q).q)}</h2>${bar}${ticks(P())}`,
@@ -2509,19 +2521,19 @@ bvote:()=>`<p>${esc(promptOf(S.q).q)}</p><h2 class="huge">${esc(S.pend)}</h2><p>
 popped:()=>`<h2 class="huge">Bang! It burst on ${nameOf(S.turn)}</h2><p>${by(S.turn)?.lives>0?'One life gone.':'That was the last life. Back to earth.'}</p><button class="go" data-a="go">New category</button>`,
 end:()=>{const r=S.mode==='race',w=winners(),s=[...P()].sort((a,b)=>b.alt-a.alt),b=s.filter(p=>p.best).sort((x,y)=>y.best.pts-x.best.pts)[0];return `<h2 class="huge">${w.map(p=>esc(p.name)).join(' and ')} ${w.length>1?'tie for the win':'wins'}</h2>${r?`<ol>${s.map(p=>`<li><b>${esc(p.name)}</b><span class="sm">${p.best?'Best: '+esc(p.best.text):''}</span><em>${m(p.alt)}</em></li>`).join('')}</ol>${b?`<p>Answer of the game: ${esc(b.best.text)}, by ${esc(b.name)}.</p>`:''}`:''}<div class="row"><button class="go" data-a="go">Play again</button><button class="dark" data-a="lobby">Back to lobby</button></div>`}
 };
-function stage(){const lob=S.ph==='lobby',race=S.mode==='race',ps=P(),n=ps.length,top=race&&!lob&&n?Math.max(...ps.map(p=>p.alt)):0;
-  $('title').style.display=lob?'':'none';$('quit').hidden=lob;$('info').textContent=lob?'':race?`Round ${S.round+1} of ${S.rounds}`:'';
+function stage(){const lob=S.ph==='lobby',race=S.mode==='race',how=S.ph==='intro',ps=how?demo():P(),turn=how?'demo'+HOW[S.mode][stepOf()][5]:S.turn,n=ps.length,top=race&&!lob&&n?Math.max(...ps.map(p=>p.alt)):0;
+  $('title').style.display=lob?'':'none';$('quit').hidden=lob;$('info').textContent=lob?'':how?'How to play':race?`Round ${S.round+1} of ${S.rounds}`:'';
   $('sky').style.transform=`translateY(${-75+75*Math.min(1,top/(S.rounds*1700))}%)`;const box=$('bs');box.className=lob||!race?'small':'';
   const ids=ps.map(p=>p.id);[...box.children].forEach(e=>{if(!ids.includes(e.dataset.id))e.remove()});
   ps.forEach((p,k)=>{let e=[...box.children].find(x=>x.dataset.id===p.id);if(!e){e=document.createElement('div');e.dataset.id=p.id;e.innerHTML='<i></i><div></div>';box.append(e)}
     const out=!race&&!lob&&p.lives<1,f=p.i+(out?'s':'');if(e.dataset.f!==f){e.dataset.f=f;e.firstChild.innerHTML=balloon(p.i,out);e.querySelector('svg').style.animationDelay=-p.i*.7+'s'}
-    e.className='b'+(!race&&S.turn===p.id&&!lob&&S.ph!=='end'?' on':'')+(out?' out':'');e.style.width=`min(${92/n}%,108px)`;e.style.minWidth=`min(8em,${94/n}%)`;e.style.left=(k+.5)/n*96+2+'%';
+    e.className='b'+(!race&&turn===p.id&&!lob&&S.ph!=='end'?' on':'')+(out?' out':'');e.style.width=`min(${92/n}%,108px)`;e.style.minWidth=`min(8em,${94/n}%)`;e.style.left=(k+.5)/n*96+2+'%';
     e.lastChild.innerHTML=esc(p.name)+(lob?'':`<br>${race?m(p.alt):p.lives<1?'Out':p.lives+(p.lives>1?' lives':' life')}`);
     const room=Math.max(0,$('stage').clientHeight-(e.offsetHeight||110)-58);e.style.bottom=(lob?6:race?6+room*(p.alt/Math.max(top,3500)):6+room*Math.min(3,p.lives)/9)+'px'});
-  $('bomb').hidden=race||!['burst','bvote','ready'].includes(S.ph)}
+  $('bomb').hidden=race||!(how?stepOf()<3:['burst','bvote','ready'].includes(S.ph))}
 function render(){if(closed)return;const c=document.activeElement?.id==='custom',pos=c&&$('custom').selectionStart;$('panel').innerHTML=`<div class="col">${V[S.ph]()}</div>`;if(c&&$('custom')){$('custom').focus();$('custom').setSelectionRange(pos,pos)}stage()}
 $('bomb').innerHTML=balloon(2,true,true);
-$('panel').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.a==='go')advance();else if(d.a==='lobby')go('lobby');else if(d.k)setOpt(d.k,d.v);else if(d.rm){S.players=P().filter(p=>p.id!==d.rm);push();render()}});
+$('panel').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.a==='go')advance();else if(d.a==='how')teach('lobby');else if(d.a==='lobby')go('lobby');else if(d.k)setOpt(d.k,d.v);else if(d.rm){S.players=P().filter(p=>p.id!==d.rm);push();render()}});
 $('panel').addEventListener('toggle',e=>{S.open=e.target.open},true);
 $('panel').addEventListener('input',e=>{if(e.target.id==='custom'){S.custom=e.target.value;store.set('party',S)}});
 const lab=()=>$('mute').textContent=mute?'Sound off':'Sound on';$('mute').onclick=()=>{mute=!mute;store.set('mute',mute);lab();beep(600)};lab();

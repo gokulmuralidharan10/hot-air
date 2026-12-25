@@ -86,7 +86,7 @@ function balloon(i,sad,bomb){const [a,b]=bomb?['#2a1245','#ffd23f']:COL[i%8],P='
 const cloud=(x,y,w,o=1)=>`<svg class="cloud" style="left:${x}%;top:${y}%;width:${w}px;opacity:${o}" viewBox="0 0 120 50"><path d="M20 48a17 17 0 0 1 0-33 26 26 0 0 1 47-6 20 20 0 0 1 31 12 14 14 0 0 1 4 27z"/><path d="M8 40q50 8 104-4a13 13 0 0 1-10 12H20a17 17 0 0 1-12-8z" fill="#9cc9e6"/></svg>`;
 
 let id=store.get('id');if(!id){id='p'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);store.set('id',id)}
-let D={ph:'wait',players:[]},sig='',end=0,sent='',votes={},shown=0,name=store.get('name')||'';
+let D={ph:'wait',players:[]},sig='',end=0,sent='',shown=0,name=store.get('name')||'';
 const post=o=>new Promise((ok,no)=>{if(!conn||!conn.open)return no();conn.send(JSON.stringify({id,key:D.key,...o}));ok()});
 const me=()=>D.players.find(p=>p.id===id),nm=x=>esc(D.players.find(p=>p.id===x)?.name||'Someone');
 const form=(ph,btn)=>`<form id="f" style="display:grid;gap:12px"><input id="ans" maxlength="50" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Your answer" placeholder="${ph}"><button class="go">${btn}</button></form>`;
@@ -102,29 +102,27 @@ function view(){const p=me(),mine=D.turn===id;
   case'intro':return['i'+k,'<h2>Watch the TV</h2><p>How to play, in 15 seconds.</p><button class="dark" data-go style="min-height:56px">Skip, we know how</button>'];
   case'count':return['c'+k,'<h2>Get ready</h2><p>Think of something nobody else will say.</p>'];
   case'write':return D.in.includes(id)?['w1'+k,`<h2>Locked in</h2><p>${sent?`You said <b>${esc(sent)}</b>. Keep it secret.`:'Your answer is in.'}</p>${bar}${st}`]:['w'+k,`<h2>${esc(D.q)}</h2>${bar}${form('Something nobody else will say','Lock it in')}${st}`];
-  case'vote':{const it=D.items.filter(a=>a.id!==id);return D.in.includes(id)||!it.length?['v1'+k,`<h2>${it.length?'Votes in':'The others are judging you'}</h2>${st}`]:['v'+k,`<h2>Judge these</h2><p>${esc(D.q)}</p>${bar}${it.map(a=>`<div class="card"><span><b>${esc(a.text)}</b><br>${nm(a.id)}</span><div class="v">${[[2,'Genius'],[1,'Fair'],[0,'Hot air']].map(([v,t])=>`<button data-n="${a.n}" data-v="${v}" aria-pressed="${votes[a.n]===v}">${t}</button>`).join('')}</div></div>`).join('')}${st}`]}
   case'show':{const r=D.res.find(a=>a.id===id);return['s'+k,r?`<p>${esc(r.text||'(blank)')}</p><p class="pts">${r.pts>0?'+':''}${m(r.pts)}</p><h2>${esc(r.note)}</h2><button data-go class="go">${D.round+1<D.rounds?'Next round':'See who won'}</button>`:`<h2>You're in from the next round</h2>`]}
   case'ready':return['r'+k,`<h2>${mine?'You start!':nm(D.turn)+' starts'}</h2><p>Phone ready.</p>`];
   case'burst':return mine?['b'+k,`<h2>${esc(D.q)}</h2>${form('Quick!','Pass it on')}${st}`]:['b1'+k,`<h2>${p.lives<1?"You're out. Heckle.":nm(D.turn)+' is up'}</h2><p>${esc(D.q)}</p>${st}`];
-  case'bvote':return mine?['x1'+k,`<h2>${esc(D.pend)}</h2><p>The others are deciding.</p>`]:D.in.includes(id)?['x2'+k,'<h2>Vote in</h2>']:['x'+k,`<p>${esc(D.q)}</p><h2>${esc(D.pend)}</h2><button class="go" data-y="1">Allow it</button><button class="dark" data-y="0" style="min-height:56px">No way</button>`];
   case'popped':return['p'+k,`<h2>${mine?'It burst on you!':'It burst on '+nm(D.turn)}</h2><button class="go" data-go>New category</button>`];
   case'end':{const w=D.win.includes(id);return['e'+k,`<h2>${w?(D.win.length>1?'You tied for the win!':'You win!'):D.win.map(nm).join(' and ')+' won'}</h2>${D.mode==='race'?`<p class="pts">${m(p.alt)}</p>`:''}<button class="go" data-go>Play again</button>`]}
   }return['?','']}
 function draw(){const p=me(),[s,h]=view();$('hd').innerHTML=balloon(p?p.i:0)+`<span>${p?esc(p.name):'Hot Air'}</span>${p&&D.ph!=='lobby'?(D.mode==='race'?m(p.alt):p.lives+(p.lives===1?' life':' lives')):''}`;
   if(s!==sig){sig=s;shown=Date.now();$('m').innerHTML=h;scrollTo(0,0);const f=$('ans')||$('nm');if(f)f.focus();if($('ans')&&D.ph==='burst'&&navigator.vibrate)try{navigator.vibrate(200)}catch{}}
-  const x=$('st');if(x)x.textContent=D.ph==='burst'?D.msg||'':D.in?`${D.in.length} of ${D.ph==='vote'?D.players.filter(q=>D.items.some(a=>a.id!==q.id)).length:D.players.length} in`:''}
+  const x=$('st'),no=D.ph==='write'&&D.no&&D.no[id];if(x)x.textContent=D.ph==='burst'?D.msg||'':no&&$('ans')?`"${no}" isn't on the list. Try another!`:D.in?`${D.in.length} of ${D.players.length} in`:'';
+  if(no&&$('ans')&&no===sent){sent='';$('ans').select();try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}}
 const fail=()=>{$('net').hidden=false};
 function answer(text){sent=text;sentKey=D.key;const k=D.key;return post({t:'ans',text}).catch(()=>{fail();setTimeout(()=>D.key===k&&post({t:'ans',text}).catch(()=>{}),1000)})}
 $('m').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='c'){const c=$('cd').value.trim();if(/^[a-z]{4}$/i.test(c)){if(c.toUpperCase()===code)location.reload();else location.hash=c.toUpperCase()}return}if(e.target.id==='j'){name=$('nm').value.trim();if(!name)return;store.set('name',name);post({t:'join',name}).catch(fail);return}
   const v=$('ans').value.trim();if(!v)return;answer(v);if(D.ph==='burst')$('ans').value=''});
 $('m').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('go'in d){if(Date.now()-shown>1200)post({t:'go'}).catch(fail)}else if('how'in d)post({t:'how'}).catch(fail);else if(d.k)post({t:'set',k:d.k,v:d.v}).catch(fail);else if(d.y)post({t:'vote',votes:{y:+d.y}}).catch(fail);
-  else if(d.n){votes[d.n]=+d.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(D.items.filter(a=>a.id!==id).every(a=>a.n in votes))post({t:'vote',votes}).catch(fail)}});
+  if('go'in d){if(Date.now()-shown>1200)post({t:'go'}).catch(fail)}else if('how'in d)post({t:'how'}).catch(fail);else if(d.k)post({t:'set',k:d.k,v:d.v}).catch(fail);});
 let auto=0;
-setInterval(()=>{const t=$('t');if(!t||!end)return;const left=end-Date.now();t.style.transform=`scaleX(${Math.max(0,Math.min(1,left/(D.ph==='write'?D.secs*1000:30000)))})`;
+setInterval(()=>{const t=$('t');if(!t||!end)return;const left=end-Date.now();t.style.transform=`scaleX(${Math.max(0,Math.min(1,left/(D.ph==='write'?D.secs*1000:15000)))})`;
   if(D.ph==='write'&&left<=0&&auto!==D.key&&$('ans')){auto=D.key;answer($('ans').value.trim())}},100);
 let code=(location.hash.slice(1).match(/^[a-z]{4}$/i)||[''])[0].toUpperCase(),peer=null,conn=null,heard=0,sentKey=0,since=0,timer=0,n=0;
-function got(d){heard=Date.now();$('net').hidden=true;n=0;const x=JSON.parse(d);if(x.t==='ping')return;if(x.key!==D.key){votes={};if(x.ph==='write')sent=''}D=x;end=x.left==null?0:Date.now()+x.left;draw();if(D.ph==='write'&&sentKey===D.key&&!D.in.includes(id))post({t:'ans',text:sent}).catch(()=>{})}
+function got(d){heard=Date.now();$('net').hidden=true;n=0;const x=JSON.parse(d);if(x.t==='ping')return;if(x.key!==D.key){if(x.ph==='write')sent=''}D=x;end=x.left==null?0:Date.now()+x.left;draw();if(D.ph==='write'&&sentKey===D.key&&sent&&!D.in.includes(id))post({t:'ans',text:sent}).catch(()=>{})}
 function open(){if(!code)return;clearTimeout(timer);since=heard=Date.now();if(conn){const o=conn;conn=null;o.close()}
   const dial=()=>{const c=conn=peer.connect('hotairparty-'+code,{reliable:true});c.on('data',d=>{if(c===conn)got(d)});c.on('close',()=>{if(c===conn)again()});c.on('error',()=>{if(c===conn)again()})};
   if(peer&&!peer.destroyed&&!peer.disconnected&&peer.open)return dial();
